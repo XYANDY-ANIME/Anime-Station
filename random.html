@@ -237,6 +237,164 @@
             transform: translateY(-2px);
             filter: brightness(1.2);
         }
+        /* 手機抽卡頁比例調整 */
+@media (max-width: 800px) {
+    .random-page-container {
+        width: 100%;
+        margin: 24px auto;
+        padding: 10px;
+    }
+
+    .picker-box {
+        margin-top: 16px;
+        padding: 24px 18px;
+    }
+
+    .picker-box h2 {
+        font-size: clamp(22px, 5vw, 28px);
+    }
+
+    .picker-box p {
+        font-size: 15px;
+        line-height: 1.55;
+        margin-bottom: 18px;
+    }
+
+    .picker-banner-img {
+        max-height: min(55vh, 420px);
+        margin-bottom: 18px;
+    }
+
+    .big-draw-btn {
+        width: 100%;
+        padding: 14px 16px;
+        font-size: 16px;
+        line-height: 1.4;
+    }
+}
+
+@media (max-width: 450px) {
+    .picker-box {
+        padding: 20px 14px;
+    }
+
+    .picker-banner-img {
+        max-height: 380px;
+    }
+
+    .big-draw-btn {
+        padding: 12px 10px;
+        font-size: 15px;
+    }
+}
+/* 手機抽籤動畫與結果卡片 */
+@media (max-width: 800px) {
+    #video-overlay {
+        padding: 16px;
+    }
+
+    .video-container {
+        width: 100%;
+        max-width: 560px;
+        padding: 8px;
+        box-sizing: border-box;
+    }
+
+    .domain-video {
+        width: 100%;
+        max-width: 100%;
+        max-height: 52vh;
+        object-fit: contain;
+    }
+
+    .video-title {
+        width: 100%;
+        max-width: 560px;
+        margin: 14px auto 0;
+        padding: 0 8px;
+        box-sizing: border-box;
+        font-size: clamp(18px, 5vw, 26px);
+        line-height: 1.4;
+        letter-spacing: 1px;
+        text-align: center;
+        overflow-wrap: anywhere;
+    }
+
+    #result-card {
+        width: 100%;
+        max-width: 420px;
+        margin: 20px auto;
+        padding: 16px;
+        box-sizing: border-box;
+    }
+
+    #result-card > p:first-child {
+        font-size: 16px !important;
+        line-height: 1.5;
+        margin-bottom: 14px;
+    }
+
+    .result-cover {
+        width: 100%;
+        height: min(52vh, 420px);
+        object-fit: contain;
+    }
+
+    #result-title {
+        font-size: 20px;
+        line-height: 1.4;
+    }
+
+    #result-rating {
+        font-size: 14px;
+    }
+
+    .result-actions {
+        gap: 8px;
+    }
+
+    .action-btn {
+        padding: 9px 14px;
+        font-size: 13px;
+    }
+}
+
+@media (max-width: 450px) {
+    .domain-video {
+        max-height: 45vh;
+    }
+
+    .video-title {
+        font-size: 19px;
+        letter-spacing: 0;
+    }
+
+    .result-cover {
+        height: min(48vh, 340px);
+    }
+
+    #result-card {
+        padding: 12px;
+    }
+}
+@media (max-width: 800px) {
+    .result-cover {
+        display: block;
+        width: auto !important;
+        max-width: 100%;
+        height: auto !important;
+        max-height: 420px;
+        object-fit: contain;
+        background: transparent;
+        margin: 0 auto 15px;
+    }
+}
+
+@media (max-width: 450px) {
+    .result-cover {
+        max-height: 340px;
+    }
+}
     </style>
 </head>
 <body>

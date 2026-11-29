@@ -4,15 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>待看清單 - 我的動漫收藏庫</title>
-    <link rel="icon" type="image/png" href="favicon.png">
     <link rel="stylesheet" href="style.css">
-    <!-- Firebase 核心與 Firestore SDK -->
+
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
 </head>
 <body>
-
-    <!-- 導覽列 -->
     <nav class="navbar">
         <a href="index.html">首頁</a>
         <a href="index.html#catalog">動漫目錄</a>
@@ -22,46 +19,46 @@
     </nav>
 
     <main>
-        <section class="catalog" style="border-top: none; padding-top: 20px;">
+        <section class="catalog watchlist-page">
             <h2>📥 待看清單管理</h2>
             <p>在這裡新增想看的動漫，或直接搜尋清單中的作品！</p>
 
-            <!-- 新增與搜尋整合區塊 -->
-            <div style="display: flex; flex-direction: column; gap: 15px; max-width: 500px; margin: 20px auto 30px auto; background: #1c1424; padding: 20px; border-radius: 14px; border: 1px solid #5d3880;">
-                
-                <!-- 新增表單 -->
-                <form id="add-watchlist-form" style="display: flex; flex-direction: column; gap: 10px;">
-                    <h3 style="color: #d1b3ff; margin: 0 0 5px 0; font-size: 18px;">➕ 新增待看動漫</h3>
-                    <div>
-                        <input type="text" id="new-title" placeholder="請輸入動漫名稱..." required style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #7c52c4; background: #110c1c; color: white; box-sizing: border-box;">
-                    </div>
-                    <div>
-                        <input type="url" id="new-image" placeholder="封面圖片網址 " style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #7c52c4; background: #110c1c; color: white; box-sizing: border-box;">
-                    </div>
-                    <button type="submit" style="background: linear-gradient(135deg, #00e5ff, #8a2be2); color: white; border: none; padding: 10px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 15px; transition: filter 0.2s;">📥 加入清單</button>
+            <div class="watchlist-add-panel">
+                <form id="add-watchlist-form" class="watchlist-add-form">
+                    <h3>➕ 新增待看動漫</h3>
+
+                    <input
+                        type="text"
+                        id="new-title"
+                        placeholder="請輸入動漫名稱..."
+                        required
+                    >
+
+                    <input
+                        type="url"
+                        id="new-image"
+                        placeholder="封面圖片網址"
+                    >
+
+                    <button type="submit">📥 加入清單</button>
                 </form>
-
-                <hr style="border: none; border-top: 1px solid #3f285c; margin: 5px 0;">
-
-                <!-- 搜尋列 -->
-                <div>
-                    <h3 style="color: #d1b3ff; margin: 0 0 8px 0; font-size: 18px;">🔍 搜尋待看動漫</h3>
-                    <div class="anime-search" style="margin-top: 0;">
-                        <span class="search-icon">🔍</span>
-                        <input
-                            type="text"
-                            id="search-watchlist"
-                            placeholder="輸入名稱快速搜尋..."
-                            autocomplete="off"
-                        >
-                        <button id="clear-watchlist-search" type="button">清除</button>
-                    </div>
-                </div>
-
             </div>
 
-            <!-- 待看清單列表 -->
+            <div class="watchlist-search-panel">
+                <div class="anime-search">
+                    <span class="search-icon">🔍</span>
+                    <input
+                        type="text"
+                        id="search-watchlist"
+                        placeholder="輸入名稱快速搜尋..."
+                        autocomplete="off"
+                    >
+                    <button id="clear-watchlist-search" type="button">清除</button>
+                </div>
+            </div>
+
             <div id="watchlist-container" class="anime-list"></div>
+            <div id="watchlist-pagination" class="pagination"></div>
         </section>
     </main>
 
@@ -70,7 +67,6 @@
     </footer>
 
     <script>
-        // 初始化 Firebase
         const firebaseConfig = {
             apiKey: "AIzaSyDzRYj5o3mchKTJ57KDkF8oX5VxlO2FmZ4",
             authDomain: "anime-station-263ca.firebaseapp.com",
@@ -84,15 +80,21 @@
         const db = firebase.firestore();
 
         const watchlistContainer = document.getElementById("watchlist-container");
-        const searchWatchlistInput = document.getElementById("search-watchlist");
-        const clearWatchlistSearchBtn = document.getElementById("clear-watchlist-search");
-        const addWatchlistForm = document.getElementById("add-watchlist-form");
+        const pagination = document.getElementById("watchlist-pagination");
+        const searchInput = document.getElementById("search-watchlist");
+        const clearSearchButton = document.getElementById("clear-watchlist-search");
+        const addForm = document.getElementById("add-watchlist-form");
         const newTitleInput = document.getElementById("new-title");
         const newImageInput = document.getElementById("new-image");
 
         let watchlistData = [];
+        let currentPage = 1;
+        const itemsPerPage = 40;
 
-        // 即時監聽 watchlist 集合
+        function isMobile() {
+            return window.matchMedia("(max-width: 800px)").matches;
+        }
+
         db.collection("watchlist").onSnapshot((snapshot) => {
             watchlistData = [];
             snapshot.forEach((doc) => {
@@ -107,137 +109,201 @@
         });
 
         function renderWatchlist() {
-            if (!watchlistContainer) return;
             watchlistContainer.innerHTML = "";
+            pagination.innerHTML = "";
 
-            const keyword = searchWatchlistInput ? searchWatchlistInput.value.trim().toLowerCase() : "";
+            const keyword = searchInput.value.trim().toLowerCase();
+            const filtered = watchlistData.filter((item) =>
+                String(item.title || "").toLowerCase().includes(keyword)
+            );
 
-            const filtered = watchlistData.filter(item => {
-                return String(item.title || "").toLowerCase().includes(keyword);
-            });
+            const pageCount = isMobile()
+                ? Math.max(1, Math.ceil(filtered.length / itemsPerPage))
+                : 1;
+
+            currentPage = Math.min(currentPage, pageCount);
+
+            const startIndex = isMobile()
+                ? (currentPage - 1) * itemsPerPage
+                : 0;
+            const pageItems = isMobile()
+                ? filtered.slice(startIndex, startIndex + itemsPerPage)
+                : filtered;
 
             if (filtered.length === 0) {
-                const msg = document.createElement("p");
-                msg.className = "no-results";
-                msg.textContent = keyword ? "找不到符合的待看動漫 😢" : "目前待看清單是空的，快透過上方表單新增吧！";
-                watchlistContainer.appendChild(msg);
+                const message = document.createElement("p");
+                message.className = "no-results";
+                message.textContent = keyword
+                    ? "找不到符合的待看動漫 😢"
+                    : "目前待看清單是空的，快透過上方表單新增吧！";
+                watchlistContainer.appendChild(message);
                 return;
             }
 
-            filtered.forEach(item => {
+            pageItems.forEach((item) => {
                 const card = document.createElement("article");
                 card.className = "anime-card";
 
-                const img = document.createElement("img");
-                img.alt = item.title + "的封面";
-                img.className = "anime-cover";
+                const image = document.createElement("img");
+                image.alt = `${item.title || "動漫"}的封面`;
+                image.className = "anime-cover";
+
                 if (item.image) {
-                    img.onerror = () => { img.style.display = "none"; };
-                    img.src = item.image;
+                    image.onerror = () => {
+                        image.style.display = "none";
+                    };
+                    image.src = item.image;
                 } else {
-                    img.style.display = "none";
+                    image.style.display = "none";
                 }
 
                 const title = document.createElement("h3");
-                title.textContent = item.title;
+                title.textContent = item.title || "未命名作品";
 
-                card.appendChild(img);
-                card.appendChild(title);
+                const actions = document.createElement("div");
+                actions.className = "anime-actions";
 
-                const actionDiv = document.createElement("div");
-                actionDiv.className = "anime-actions";
+                const moveButton = document.createElement("button");
+                moveButton.textContent = "✨ 移至收藏";
+                moveButton.style.cssText =
+                    "width:auto;padding:5px 12px;border-radius:7px;" +
+                    "background:#3c345c;border:1px solid #7c68af;" +
+                    "color:#e4dcff;font-size:13px;cursor:pointer;";
+                moveButton.title = "補填觀看順序並移至正式收藏";
 
-                const moveToCatalogBtn = document.createElement("button");
-                moveToCatalogBtn.textContent = "✨ 移至收藏";
-                moveToCatalogBtn.style.background = "#3c345c";
-                moveToCatalogBtn.style.border = "1px solid #7c68af";
-                moveToCatalogBtn.style.color = "#e4dcff";
-                moveToCatalogBtn.style.width = "auto";
-                moveToCatalogBtn.style.padding = "5px 12px";
-                moveToCatalogBtn.style.borderRadius = "7px";
-                moveToCatalogBtn.style.cursor = "pointer";
-                moveToCatalogBtn.style.fontSize = "13px";
-                moveToCatalogBtn.title = "補填觀看順序並移至正式收藏";
+                moveButton.addEventListener("click", async () => {
+                    const numberText = prompt(
+                        `請輸入「${item.title}」的觀看順序（例如：1 或 1.2）：`
+                    );
 
-                moveToCatalogBtn.addEventListener("click", async () => {
-                    const numStr = prompt(`請輸入「${item.title}」的觀看順序（例如：1 或 1.2）：`);
-                    if (numStr === null || numStr.trim() === "") return;
+                    if (numberText === null || numberText.trim() === "") return;
 
-                    const num = Number(numStr);
-                    if (isNaN(num) || num <= 0) {
+                    const number = Number(numberText);
+                    if (!Number.isFinite(number) || number <= 0) {
                         alert("請輸入大於 0 的有效數字！");
                         return;
                     }
 
-                    const checkSnapshot = await db.collection("animes").where("number", "==", num).get();
-                    if (!checkSnapshot.empty) {
-                        alert("這個觀看順序已經被其他正式收藏使用了！");
-                        return;
-                    }
-
                     try {
+                        const existing = await db.collection("animes")
+                            .where("number", "==", number)
+                            .get();
+
+                        if (!existing.empty) {
+                            alert("這個觀看順序已經被其他正式收藏使用了！");
+                            return;
+                        }
+
                         await db.collection("animes").add({
-                            number: num,
-                            title: item.title,
+                            number,
+                            title: item.title || "",
                             rating: item.rating || 0,
                             image: item.image || ""
                         });
 
                         await db.collection("watchlist").doc(item.id).delete();
                         alert("成功移至正式動漫收藏！");
-                    } catch (err) {
-                        console.error("移動失敗：", err);
+                    } catch (error) {
+                        console.error("移動失敗：", error);
                         alert("操作失敗，請稍後再試。");
                     }
                 });
 
-                actionDiv.appendChild(moveToCatalogBtn);
-                card.appendChild(actionDiv);
-
+                actions.appendChild(moveButton);
+                card.append(image, title, actions);
                 watchlistContainer.appendChild(card);
             });
+
+            renderPagination(pageCount);
         }
 
-        // 表單提交：新增待看動漫
-        if (addWatchlistForm) {
-            addWatchlistForm.addEventListener("submit", async (e) => {
-                e.preventDefault();
-                const title = newTitleInput.value.trim();
-                const image = newImageInput.value.trim();
+        function renderPagination(pageCount) {
+            if (!isMobile() || pageCount <= 1) return;
 
-                if (!title) return;
+            const pages = new Set([1, pageCount]);
+            const range = window.innerWidth <= 360 ? 1 : 2;
 
-                try {
-                    await db.collection("watchlist").add({
-                        title: title,
-                        image: image,
-                        rating: 0
-                    });
+            for (
+                let page = Math.max(1, currentPage - range);
+                page <= Math.min(pageCount, currentPage + range);
+                page++
+            ) {
+                pages.add(page);
+            }
 
-                    newTitleInput.value = "";
-                    newImageInput.value = "";
-                    alert(`成功將「${title}」加入待看清單！`);
-                } catch (err) {
-                    console.error("新增待看失敗：", err);
-                    alert("新增失敗，請稍後再試。");
+            const sortedPages = [...pages].sort((a, b) => a - b);
+            let previousPage = 0;
+
+            sortedPages.forEach((page) => {
+                if (page - previousPage > 1) {
+                    const dots = document.createElement("span");
+                    dots.className = "pagination-dots";
+                    dots.textContent = "…";
+                    pagination.appendChild(dots);
                 }
-            });
-        }
 
-        if (searchWatchlistInput) {
-            searchWatchlistInput.addEventListener("input", renderWatchlist);
-        }
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "pagination-button";
+                button.textContent = page;
+                button.setAttribute("aria-label", `第 ${page} 頁`);
 
-        if (clearWatchlistSearchBtn) {
-            clearWatchlistSearchBtn.addEventListener("click", () => {
-                if (searchWatchlistInput) {
-                    searchWatchlistInput.value = "";
+                if (page === currentPage) {
+                    button.classList.add("active");
+                    button.setAttribute("aria-current", "page");
+                }
+
+                button.addEventListener("click", () => {
+                    currentPage = page;
                     renderWatchlist();
-                }
+                    document.querySelector(".watchlist-page").scrollIntoView({
+                        behavior: "smooth",
+                        block: "start"
+                    });
+                });
+
+                pagination.appendChild(button);
+                previousPage = page;
             });
         }
 
-        // 待看清單右下角管理選單（刪除功能）
+        addForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+
+            const title = newTitleInput.value.trim();
+            const image = newImageInput.value.trim();
+            if (!title) return;
+
+            try {
+                await db.collection("watchlist").add({
+                    title,
+                    image,
+                    rating: 0
+                });
+
+                newTitleInput.value = "";
+                newImageInput.value = "";
+                currentPage = 1;
+                alert(`成功將「${title}」加入待看清單！`);
+            } catch (error) {
+                console.error("新增待看失敗：", error);
+                alert("新增失敗，請稍後再試。");
+            }
+        });
+
+        searchInput.addEventListener("input", () => {
+            currentPage = 1;
+            renderWatchlist();
+        });
+
+        clearSearchButton.addEventListener("click", () => {
+            searchInput.value = "";
+            currentPage = 1;
+            renderWatchlist();
+        });
+
+        window.addEventListener("resize", renderWatchlist);
+
         const managementPanel = document.createElement("div");
         managementPanel.id = "management-panel";
 
@@ -247,41 +313,42 @@
         managementToggle.textContent = "⚙️";
         managementToggle.title = "待看清單管理";
 
-        const deleteWatchlistButton = document.createElement("button");
-        deleteWatchlistButton.type = "button";
-        deleteWatchlistButton.textContent = "🗑️ 刪除待看動漫";
-        deleteWatchlistButton.id = "manage-delete";
-
         const managementOptions = document.createElement("div");
         managementOptions.id = "management-options";
         managementOptions.style.display = "none";
 
-        managementOptions.appendChild(deleteWatchlistButton);
-        managementPanel.appendChild(managementOptions);
-        managementPanel.appendChild(managementToggle);
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.id = "manage-delete";
+        deleteButton.textContent = "🗑️ 刪除待看動漫";
+
+        managementOptions.appendChild(deleteButton);
+        managementPanel.append(managementOptions, managementToggle);
         document.body.appendChild(managementPanel);
 
-        managementToggle.addEventListener("click", function () {
-            managementOptions.style.display = managementOptions.style.display === "none" ? "flex" : "none";
+        managementToggle.addEventListener("click", () => {
+            managementOptions.style.display =
+                managementOptions.style.display === "none" ? "flex" : "none";
         });
 
-        deleteWatchlistButton.addEventListener("click", async function () {
-            const animeTitleInput = prompt("請輸入要刪除的「動漫名稱」：");
-            if (animeTitleInput === null || animeTitleInput.trim() === "") return;
+        deleteButton.addEventListener("click", async () => {
+            const titleInput = prompt("請輸入要刪除的「動漫名稱」：");
+            if (titleInput === null || titleInput.trim() === "") return;
 
-            const targetName = animeTitleInput.trim().toLowerCase();
-            const foundItem = watchlistData.find(item => String(item.title).trim().toLowerCase() === targetName);
+            const target = titleInput.trim().toLowerCase();
+            const item = watchlistData.find(
+                (entry) => String(entry.title || "").trim().toLowerCase() === target
+            );
 
-            if (!foundItem) {
+            if (!item) {
                 alert("在待看清單中找不到這部動漫！");
                 return;
             }
 
-            const confirmed = confirm(`確定要從待看清單刪除「${foundItem.title}」嗎？`);
-            if (!confirmed) return;
+            if (!confirm(`確定要從待看清單刪除「${item.title}」嗎？`)) return;
 
             try {
-                await db.collection("watchlist").doc(foundItem.id).delete();
+                await db.collection("watchlist").doc(item.id).delete();
                 alert("刪除成功！");
             } catch (error) {
                 console.error("刪除失敗：", error);

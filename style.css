@@ -52,7 +52,7 @@ a {
     color: #b9a1ff;
 }
 
-/* ===== 首頁大型橫幅 (滿版背景艾莉圖片，完美邊緣漸層過渡) ===== */
+/* ===== 首頁大型橫幅 ===== */
 
 .hero {
     min-height: 520px;
@@ -87,7 +87,6 @@ a {
     display: block;
 }
 
-/* 調整漸層遮罩：將過渡帶拉寬並柔化，使圖片與左側文字區塊完美無縫融合 */
 .hero-overlay {
     position: absolute;
     top: 0;
@@ -95,10 +94,10 @@ a {
     width: 100%;
     height: 100%;
     background: linear-gradient(
-        90deg, 
-        #101019 12%, 
-        rgba(16, 16, 25, 0.95) 38%, 
-        rgba(16, 16, 25, 0.65) 62%, 
+        90deg,
+        #101019 12%,
+        rgba(16, 16, 25, 0.95) 38%,
+        rgba(16, 16, 25, 0.65) 62%,
         rgba(16, 16, 25, 0.2) 85%
     );
 }
@@ -293,7 +292,7 @@ footer {
     box-shadow: 0 6px 18px rgba(141, 107, 232, 0.35);
 }
 
-/* ===== 動漫清單 (電腦版：一排 5 個) ===== */
+/* ===== 動漫清單 ===== */
 
 .anime-list {
     display: grid;
@@ -558,8 +557,29 @@ footer {
 }
 
 @media (max-width: 800px) {
+    body {
+        padding: 20px;
+    }
+
+    .navbar {
+        flex-wrap: wrap;
+        gap: 10px 20px;
+        padding: 14px 12px;
+    }
+
     .anime-form {
-        grid-template-columns: 1fr;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        padding: 18px;
+    }
+
+    .anime-form input:not([type="file"]),
+    .anime-form input[type="file"],
+    .anime-form select,
+    .anime-form button {
+        width: 100%;
+        min-width: 0;
     }
 
     .anime-list {
@@ -570,25 +590,86 @@ footer {
     .stats-container {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+
+    .hero {
+        min-height: 420px;
+        padding: 60px 35px;
+    }
+
+    .menu-list {
+        gap: 16px;
+    }
 }
 
 @media (max-width: 450px) {
     body {
-        padding: 15px;
+        padding: 12px;
     }
 
-    h1 {
+    .navbar {
+        gap: 8px 14px;
+        padding: 12px 8px;
+        font-size: 14px;
+    }
+
+    .hero {
+        min-height: 380px;
+        padding: 45px 22px;
+        margin-bottom: 28px;
+        border-radius: 16px;
+    }
+
+    .hero-subtitle {
+        letter-spacing: 3px;
+        font-size: 11px;
+    }
+
+    .hero h1 {
         font-size: 30px;
         letter-spacing: 1px;
     }
 
-    .anime-list {
+    .hero-content > p:not(.hero-subtitle) {
+        font-size: 15px;
+    }
+
+    .hero-button {
+        padding: 11px 20px;
+    }
+
+    .menu-list {
         grid-template-columns: 1fr;
         gap: 12px;
+        margin-top: 24px;
+    }
+
+    .menu-card {
+        padding: 22px 16px;
+    }
+
+    /* 手機上的動漫卡片維持每排兩張 */
+    .anime-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .anime-card {
+        padding: 8px;
     }
 
     .anime-cover {
-        height: 210px;
+        height: 240px;
+    }
+
+    .anime-card p {
+        margin: 8px 4px;
+        font-size: 12px;
+        overflow-wrap: anywhere;
+    }
+
+    .anime-card h3 {
+        margin: 8px 4px;
+        font-size: 14px;
     }
 
     .anime-search {
@@ -600,7 +681,655 @@ footer {
         font-size: 13px;
     }
 
+    .anime-search button {
+        padding: 8px 10px;
+    }
+
     .stats-container {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.stats-card {
+    padding: 16px 8px;
+}
+
+.stats-card h3 {
+    font-size: 14px;
+}
+
+.stats-card p {
+    font-size: 18px;
+}
+
+    .stats-card {
+        padding: 18px 12px;
+    }
+
+    #management-panel {
+        right: 14px;
+        bottom: 14px;
+    }
+}
+
+/* ===== 手機收藏分頁按鈕 ===== */
+
+.pagination {
+    display: none;
+}
+
+@media (max-width: 800px) {
+    .pagination {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex-wrap: nowrap;
+        gap: 5px;
+        margin: 22px auto;
+        white-space: nowrap;
+    }
+
+    .pagination-button {
+        min-width: 32px;
+        height: 32px;
+        padding: 0 7px;
+        border: none;
+        border-radius: 5px;
+        background: #292929;
+        color: #ffffff;
+        font-size: 14px;
+        line-height: 1;
+        cursor: pointer;
+    }
+
+    .pagination-button.active {
+        background: #4aafca;
+    }
+
+    .pagination-dots {
+        color: #ffffff;
+        font-size: 14px;
+        padding: 0 1px;
+    }
+
+    .pagination-button:hover {
+        filter: brightness(1.15);
+    }
+}
+/* ===== 手機首頁橫幅與目錄卡片調整 ===== */
+
+@media (max-width: 450px) {
+    .hero {
+        min-height: 340px;
+        padding: 32px 20px;
+    }
+
+    .hero-bg-img {
+        object-position: 67% center;
+    }
+
+    .hero-overlay {
+        background: linear-gradient(
+            90deg,
+            rgba(16, 16, 25, 0.96) 0%,
+            rgba(16, 16, 25, 0.82) 48%,
+            rgba(16, 16, 25, 0.28) 100%
+        );
+    }
+
+    .hero-content {
+        max-width: 80%;
+    }
+
+    .hero-subtitle {
+        letter-spacing: 2px;
+        font-size: 10px;
+    }
+
+    .hero h1 {
+        font-size: 27px;
+        line-height: 1.25;
+    }
+
+    .hero-content > p:not(.hero-subtitle) {
+        font-size: 14px;
+        line-height: 1.5;
+    }
+
+    .hero-button {
+        padding: 10px 16px;
+        font-size: 14px;
+    }
+
+    .menu-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 20px;
+    }
+
+    .menu-card {
+        padding: 18px 10px;
+        border-radius: 14px;
+    }
+
+    .menu-card span {
+        font-size: 30px;
+    }
+
+    .menu-card h3 {
+        margin: 8px 0 5px;
+        font-size: 16px;
+    }
+
+    .menu-card p {
+        font-size: 12px;
+        line-height: 1.5;
+    }
+}
+@media (max-width: 450px) {
+    .hero {
+        min-height: 240px;
+        padding: 24px 18px;
+        margin-bottom: 24px;
+        border-radius: 14px;
+    }
+}
+@media (max-width: 450px) {
+    .anime-form {
+        width: 100%;
+        margin: 14px auto;
+        padding: 12px;
+        gap: 8px;
+        border-radius: 14px;
+    }
+
+    .anime-form input:not([type="file"]),
+    .anime-form select {
+        width: 100%;
+        min-height: 40px;
+        padding: 8px 10px;
+        font-size: 14px;
+    }
+
+    .anime-form button {
+        width: 100%;
+        min-height: 44px;
+        padding: 8px 12px;
+        font-size: 15px;
+    }
+
+    .anime-search {
+        width: 100%;
+        margin: 18px auto 12px;
+        padding: 6px 8px;
+        gap: 6px;
+    }
+
+    .anime-search input {
+        font-size: 12px;
+    }
+
+    .anime-search button {
+        flex-shrink: 0;
+        padding: 6px 8px;
+        font-size: 13px;
+    }
+}
+@media (max-width: 450px) {
+    .anime-form button {
+        width: 66.67%;
+        min-height: 35px;
+        padding: 6px 10px;
+        align-self: center;
+        font-size: 14px;
+    }
+}
+@media screen and (max-width: 800px) {
+    .navbar {
+        flex-wrap: nowrap !important;
+        justify-content: flex-start !important;
+        overflow-x: auto !important;
+        white-space: nowrap !important;
+    }
+
+    .navbar a {
+        flex: 0 0 auto !important;
+        width: auto !important;
+        white-space: nowrap !important;
+    }
+
+    .anime-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+}
+.rating-count {
+    font-size: 70%;
+}
+
+@media (max-width: 800px) {
+    .stats-container {
+        gap: 12px;
+    }
+
+    .stats-card {
+        min-height: 210px;
+        padding: 14px 8px;
+    }
+
+    .stats-icon {
+        font-size: 26px;
+    }
+
+    .stats-card h3 {
+        font-size: 15px;
+    }
+
+    .stats-card p {
+        font-size: 20px;
+    }
+}
+.rating-count {
+    font-size: 70%;
+}
+@media (max-width: 800px) {
+    .stats-card {
+        height: 224px !important;
+        min-height: 224px !important;
+        padding: 18px 10px !important;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+    }
+
+    .stats-card h3 {
+        margin: 4px 0;
+        font-size: 16px;
+    }
+
+    .stats-card p {
+        margin: 4px 0;
+        font-size: 20px;
+        line-height: 1.4;
+    }
+}
+@media (max-width: 800px) {
+    .navbar {
+        justify-content: safe center !important;
+    }
+}
+.pagination-button.active {
+    background: linear-gradient(135deg, #8d6be8, #6d55c7) !important;
+    color: #ffffff;
+    box-shadow: 0 3px 10px rgba(141, 107, 232, 0.35);
+}
+@media (max-width: 800px) {
+    .menu h2,
+    .catalog h2,
+    .statistics h2 {
+        font-size: 23px;
+        line-height: 1.35;
+        margin-top: 18px;
+        margin-bottom: 10px;
+    }
+
+    .menu > p,
+    .statistics > p {
+        font-size: 15px;
+        line-height: 1.5;
+    }
+}
+
+@media (max-width: 450px) {
+    .menu h2,
+    .catalog h2,
+    .statistics h2 {
+        font-size: 21px;
+    }
+
+    .menu > p,
+    .statistics > p {
+        font-size: 14px;
+    }
+}@media (max-width: 1100px) {
+    .stats-container {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+    }
+
+    .stats-card {
+        height: 200px !important;
+        min-height: 200px !important;
+        padding: 12px 8px !important;
+        display: flex !important;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+    }
+
+    .stats-card h3 {
+        margin: 4px 0 !important;
+        font-size: 15px;
+    }
+
+    .stats-card p {
+        margin: 4px 0 !important;
+        font-size: 19px;
+        line-height: 1.3;
+    }
+
+    .stats-icon {
+        font-size: 25px;
+    }
+}
+/* 待看清單：移至收藏按鈕固定在卡片右下方 */
+#watchlist-container .anime-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+#watchlist-container .anime-actions {
+    width: 100%;
+    margin-top: auto;
+    justify-content: flex-end;
+}
+
+#watchlist-container .anime-actions button {
+    width: auto;
+}
+@media (max-width: 800px) {
+    /* 待看清單標題與說明 */
+    main > .catalog > h2 {
+        font-size: 23px;
+        margin: 16px 0 8px;
+    }
+
+    main > .catalog > p {
+        font-size: 15px;
+        line-height: 1.5;
+    }
+
+    /* 新增與搜尋的整體外框 */
+    main > .catalog > div[style*="max-width: 500px"] {
+        width: 100%;
+        max-width: 460px !important;
+        margin: 16px auto 24px !important;
+        padding: 16px !important;
+        gap: 12px !important;
+    }
+
+    #add-watchlist-form h3,
+    main > .catalog > div[style*="max-width: 500px"] > div > h3 {
+        font-size: 17px !important;
+    }
+
+    #new-title,
+    #new-image {
+        padding: 9px 10px !important;
+        font-size: 14px;
+    }
+
+    #add-watchlist-form button {
+        padding: 9px 12px !important;
+        font-size: 15px !important;
+    }
+
+    #search-watchlist {
+        font-size: 14px;
+    }
+
+    #clear-watchlist-search {
+        padding: 7px 10px !important;
+        font-size: 13px;
+    }
+}
+/* 首頁新增表單與搜尋框改用霓虹紫色系 */
+.menu ~ .catalog .anime-form,
+.menu ~ .catalog .anime-search {
+    background: #1c1424 !important;
+    border: 1px solid #5d3880 !important;
+    box-shadow: 0 8px 22px rgba(100, 50, 155, 0.12);
+}
+
+.menu ~ .catalog .anime-form input:not([type="file"]),
+.menu ~ .catalog .anime-form select {
+    background: #110c1c !important;
+    border-color: #7c52c4 !important;
+}
+
+.menu ~ .catalog .anime-search button {
+    background: #302747 !important;
+    border-color: #7c52c4 !important;
+    color: #e4dcff !important;
+}
+
+.menu ~ .catalog .anime-search button:hover {
+    background: #49386f !important;
+}
+@media (max-width: 800px) {
+    .menu ~ .catalog .anime-list .anime-card {
+        display: flex;
+        flex-direction: column;
+    }
+
+    /* 縮小觀看順序與片名之間的距離 */
+    .menu ~ .catalog .anime-list .anime-card > p:first-of-type:not(:last-child) {
+        margin-bottom: 2px;
+    }
+
+    .menu ~ .catalog .anime-list .anime-card > h3 {
+        margin-top: 2px;
+    }
+
+    /* 將個人評分與星星放到卡片底部上方 */
+    .menu ~ .catalog .anime-list .anime-card > p:last-child {
+        margin-top: auto;
+        padding-top: 12px;
+        margin-bottom: 8px;
+    }
+}
+/* 首頁收藏卡片：順序貼近片名，評分固定靠近卡片底部 */
+.menu ~ .catalog .anime-list .anime-card {
+    display: flex;
+    flex-direction: column;
+}
+
+/* 有顯示整數順序時，縮小順序與片名的間距 */
+.menu ~ .catalog .anime-list .anime-card > p:first-of-type:not(:last-child) {
+    margin-bottom: 2px;
+}
+
+.menu ~ .catalog .anime-list .anime-card > h3 {
+    margin-top: 2px;
+}
+
+/* 個人評分與星星靠近卡片底部 */
+.menu ~ .catalog .anime-list .anime-card > p:last-child {
+    margin-top: auto;
+    margin-bottom: 20px;
+    padding-top: 12px;
+}
+/* 隱藏順序列只保留半行高度，讓片名落在順序列與整數片名位置之間 */
+.menu ~ .catalog .anime-list .watch-order-placeholder {
+    line-height: 0.8;
+    margin: 6px 16px;
+}
+
+@media (max-width: 450px) {
+    .menu ~ .catalog .anime-list .watch-order-placeholder {
+        margin: 4px 4px;
+    }
+}
+/* 桌面版待看清單輸入區，比照首頁橫向排版 */
+@media (min-width: 801px) {
+    main > .catalog > div[style*="max-width: 500px"] {
+        width: 100%;
+        max-width: 1100px !important;
+        padding: 25px !important;
+        gap: 16px !important;
+    }
+
+    #add-watchlist-form {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 12px !important;
+    }
+
+    #add-watchlist-form h3 {
+        grid-column: 1 / -1;
+    }
+
+    #add-watchlist-form > div {
+        min-width: 0;
+    }
+
+    #add-watchlist-form button {
+        white-space: nowrap;
+        padding: 12px 20px !important;
+    }
+
+    main > .catalog > div[style*="max-width: 500px"] > div:last-child {
+        width: 100%;
+    }
+
+    main > .catalog > div[style*="max-width: 500px"] .anime-search {
+        max-width: 600px;
+        margin: 0 auto;
+    }
+}
+/* 待看清單：新增區和搜尋區分開顯示 */
+.watchlist-page {
+    border-top: none;
+    padding-top: 20px;
+}
+
+.watchlist-add-panel,
+.watchlist-search-panel {
+    width: 100%;
+    max-width: 1100px;
+    margin: 24px auto;
+    padding: 24px;
+    background: #1c1424;
+    border: 1px solid #5d3880;
+    border-radius: 18px;
+}
+
+.watchlist-add-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+}
+
+.watchlist-add-form h3 {
+    grid-column: 1 / -1;
+    margin: 0 0 4px;
+    color: #d1b3ff;
+    font-size: 18px;
+}
+
+.watchlist-add-form input {
+    width: 100%;
+    min-width: 0;
+    padding: 12px 14px;
+    color: #f2f2ff;
+    background: #110c1c;
+    border: 1px solid #7c52c4;
+    border-radius: 10px;
+    outline: none;
+}
+
+.watchlist-add-form input:focus {
+    border-color: #b99aff;
+    box-shadow: 0 0 0 3px rgba(185, 154, 255, 0.15);
+}
+
+.watchlist-add-form button {
+    padding: 12px 20px;
+    color: #fff;
+    background: linear-gradient(135deg, #55d4f2, #7938dc);
+    border: 0;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: bold;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.watchlist-search-panel .anime-search {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+}
+
+@media (max-width: 800px) {
+    .watchlist-add-panel,
+    .watchlist-search-panel {
+        padding: 20px;
+    }
+
+    .watchlist-add-form {
         grid-template-columns: 1fr;
     }
+
+    .watchlist-add-form h3 {
+        grid-column: 1;
+    }
+
+    .watchlist-add-form button {
+        width: 100%;
+    }
+}
+
+@media (max-width: 450px) {
+    .watchlist-add-panel,
+    .watchlist-search-panel {
+        padding: 16px;
+    }
+}
+/* 待看清單搜尋欄：縮小並比照首頁 */
+.watchlist-search-panel {
+    width: 100%;
+    max-width: 900px;
+    margin: 24px auto 30px;
+    padding: 0;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+}
+
+.watchlist-search-panel .anime-search {
+    width: 100%;
+    max-width: none;
+    margin: 0 auto;
+}
+/* 待看清單搜尋框：恢復彌紅紫邊框 */
+.watchlist-search-panel .anime-search {
+    border: 1px solid #7c52c4;
+    background: #1c1424;
+}
+
+.watchlist-search-panel .anime-search:focus-within {
+    border-color: #b98aff;
+    box-shadow: 0 0 0 3px rgba(185, 138, 255, 0.18);
+}
+/* 桌面版首頁搜尋框：比照待看清單寬度 */
+@media (min-width: 801px) {
+    .menu ~ .catalog .anime-search {
+        width: 100%;
+        max-width: 900px;
+    }
+}
+/* 待看清單：移除新增標題，讓外框高度配合輸入欄 */
+.watchlist-add-form h3 {
+    display: none;
+}
+
+/* 首頁新增動漫按鈕：改成待看清單的藍紫漸層 */
+.anime-form #add-anime-button {
+    background: linear-gradient(135deg, #55d4f2, #7938dc);
 }

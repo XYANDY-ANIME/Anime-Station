@@ -27,13 +27,18 @@ const addButton = document.getElementById("add-anime-button");
 const animeList = document.getElementById("anime-list");
 const searchInput = document.getElementById("search-anime");
 const clearSearchButton = document.getElementById("clear-search");
+const pagination = document.getElementById("pagination");
+
+const MOBILE_PAGE_SIZE = 40;
+let currentPage = 1;
 
 let animeCollection = [];
-let watchlistCollection = []; // 用於計算收藏總數（待看清單數量 + 這頁正式收藏數量）
+let watchlistCollection = []; // 用於計算收藏總數（待看清單數量 + 正式收藏數量）
 
 // ========================================
 // 2. 即時監聽雲端資料 (正式收藏清單 & 待看清單)
 // ========================================
+
 db.collection("animes").onSnapshot((snapshot) => {
     animeCollection = [];
     snapshot.forEach((doc) => {
@@ -83,7 +88,7 @@ if (addButton) {
             return;
         }
 
-        // 判斷：如果沒有填寫觀看順序，則存入待看清單 (watchlist)
+        // 沒有填寫觀看順序，則存入待看清單
         if (numberVal === "") {
             const watchlistItem = {
                 title: title,
@@ -106,14 +111,13 @@ if (addButton) {
             return;
         }
 
-        // 有填寫觀看順序的處理邏輯
         const number = Number(numberVal);
         if (isNaN(number) || number <= 0) {
             alert("觀看順序必須是大於 0 的數字！");
             return;
         }
 
-        if (animeCollection.some(anime => anime.number === number)) {
+        if (animeCollection.some(anime => Number(anime.number) === number)) {
             alert("這個觀看順序已經存在！");
             return;
         }
@@ -141,7 +145,7 @@ if (addButton) {
 }
 
 // ========================================
-// 4. 顯示動漫清單
+// 4. 顯示動漫清單與手機分頁
 // ========================================
 
 function renderAnimeList() {
@@ -150,24 +154,43 @@ function renderAnimeList() {
     animeList.innerHTML = "";
 
     const keyword = searchInput ? searchInput.value.trim().toLowerCase() : "";
+    const isMobile = Boolean(pagination) &&
+        window.matchMedia("(max-width: 800px)").matches;
 
-    const sortedAnime = [...animeCollection].sort((a, b) => a.number - b.number);
+    const sortedAnime = [...animeCollection].sort(
+        (a, b) => Number(a.number) - Number(b.number)
+    );
 
     const filteredAnime = sortedAnime.filter(anime => {
         return (
             String(anime.title || "").toLowerCase().includes(keyword) ||
-            String(anime.number).includes(keyword)
+            String(anime.number ?? "").includes(keyword)
         );
     });
+
+    const totalPages = isMobile
+        ? Math.max(1, Math.ceil(filteredAnime.length / MOBILE_PAGE_SIZE))
+        : 1;
+
+    currentPage = Math.min(Math.max(currentPage, 1), totalPages);
+
+    const visibleAnime = isMobile
+        ? filteredAnime.slice(
+            (currentPage - 1) * MOBILE_PAGE_SIZE,
+            currentPage * MOBILE_PAGE_SIZE
+        )
+        : filteredAnime;
 
     if (filteredAnime.length === 0) {
         const message = document.createElement("p");
         message.className = "no-results";
-        message.textContent = keyword ? "找不到符合的動漫 😢" : "目前還沒有收藏動漫，快來新增吧！";
+        message.textContent = keyword
+            ? "找不到符合的動漫 😢"
+            : "目前還沒有收藏動漫，快來新增吧！";
         animeList.appendChild(message);
     }
 
-    filteredAnime.forEach(function (anime) {
+    visibleAnime.forEach(function (anime) {
         const card = document.createElement("article");
         card.className = "anime-card";
 
@@ -188,37 +211,106 @@ function renderAnimeList() {
 
         card.appendChild(image);
 
-        // 如果觀看順序是整數，才顯示「觀看順序：X」；如果是小數則完全不建立也不顯示
-        const numVal = Number(anime.number);
-        if (Number.isInteger(numVal)) {
-            const number = document.createElement("p");
-            number.textContent = "觀看順序：" + numVal;
-            card.appendChild(number);
-        }
+        // 只有整數觀看順序顯示；小數維持不顯示
+        // 整數順序照常顯示；其他順序保留半行空間但隱藏文字
+const numVal = Number(anime.number);
+const number = document.createElement("p");
+
+if (Number.isInteger(numVal)) {
+    number.textContent = "觀看順序：" + numVal;
+} else {
+    number.className = "watch-order-placeholder";
+    number.textContent = "觀看順序：";
+    number.style.visibility = "hidden";
+    number.setAttribute("aria-hidden", "true");
+}
+
+card.appendChild(number);
 
         const title = document.createElement("h3");
         title.textContent = anime.title;
 
         const ratingText = document.createElement("p");
-        ratingText.textContent = anime.rating === 0
+        ratingText.textContent = Number(anime.rating) === 0
             ? "個人評分：尚未評分"
-            : "個人評分：" + "⭐".repeat(anime.rating);
+            : "個人評分：" + "⭐".repeat(Number(anime.rating));
 
         card.appendChild(title);
         card.appendChild(ratingText);
-
         animeList.appendChild(card);
     });
 
+    renderPagination(totalPages, isMobile);
     updateStatistics();
 }
+
+function renderPagination(totalPages, isMobile) {
+    if (!pagination) return;
+
+    pagination.innerHTML = "";
+
+    if (!isMobile || totalPages <= 1) return;
+
+    // 一般手機顯示前後各兩頁；極窄螢幕縮成前後各一頁
+    const sideCount = window.innerWidth <= 360 ? 1 : 2;
+    const pages = new Set([1, totalPages]);
+
+    for (
+        let page = Math.max(1, currentPage - sideCount);
+        page <= Math.min(totalPages, currentPage + sideCount);
+        page++
+    ) {
+        pages.add(page);
+    }
+
+    const sortedPages = [...pages].sort((a, b) => a - b);
+    let previousPage = 0;
+
+    sortedPages.forEach(page => {
+        if (previousPage && page - previousPage > 1) {
+            const dots = document.createElement("span");
+            dots.className = "pagination-dots";
+            dots.textContent = "…";
+            pagination.appendChild(dots);
+        }
+
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "pagination-button";
+        button.textContent = String(page);
+        button.setAttribute("aria-label", "第 " + page + " 頁");
+
+        if (page === currentPage) {
+            button.classList.add("active");
+            button.setAttribute("aria-current", "page");
+        }
+
+        button.addEventListener("click", function () {
+            currentPage = page;
+            renderAnimeList();
+
+            document.getElementById("catalog")?.scrollIntoView({
+                behavior: "smooth",
+                block: "start"
+            });
+        });
+
+        pagination.appendChild(button);
+        previousPage = page;
+    });
+}
+
+// 螢幕旋轉或調整視窗寬度時，重新套用桌面/手機顯示方式
+window.addEventListener("resize", renderAnimeList);
 
 // ========================================
 // 5. 編輯動漫
 // ========================================
 
 function startEditAnime(number) {
-    const anime = animeCollection.find(item => item.number === number);
+    const anime = animeCollection.find(
+        item => Number(item.number) === Number(number)
+    );
 
     if (!anime) {
         alert("找不到這部動漫！");
@@ -234,7 +326,9 @@ function startEditAnime(number) {
         return;
     }
 
-    if (animeCollection.some(item => item.number === parsedNumber && item.id !== anime.id)) {
+    if (animeCollection.some(item =>
+        Number(item.number) === parsedNumber && item.id !== anime.id
+    )) {
         alert("這個觀看順序已經被其他動漫使用！");
         return;
     }
@@ -278,7 +372,9 @@ function startEditAnime(number) {
 // ========================================
 
 function deleteAnime(number) {
-    const anime = animeCollection.find(item => item.number === number);
+    const anime = animeCollection.find(
+        item => Number(item.number) === Number(number)
+    );
 
     if (!anime) {
         alert("找不到這部動漫！");
@@ -304,42 +400,49 @@ function deleteAnime(number) {
 
 if (searchInput) {
     searchInput.value = "";
-    searchInput.addEventListener("input", renderAnimeList);
+    searchInput.addEventListener("input", function () {
+        currentPage = 1;
+        renderAnimeList();
+    });
 }
 
 if (clearSearchButton) {
     clearSearchButton.addEventListener("click", function () {
         if (searchInput) {
             searchInput.value = "";
+            currentPage = 1;
             renderAnimeList();
         }
     });
 }
 
 function updateStatistics() {
-    // 收藏總數 = 待看清單數量 + 這頁所有動漫數量
+    // 收藏總數 = 待看清單數量 + 正式收藏數量
     const totalCount = watchlistCollection.length + animeCollection.length;
 
-    // 觀看完作品數（正式收藏中有評分的數量）
-    const watchedAnime = animeCollection.filter(anime => Number(anime.rating) > 0);
+    // 已觀看作品數與平均評分
+    const watchedAnime = animeCollection.filter(
+        anime => Number(anime.rating) > 0
+    );
     const watchedCount = watchedAnime.length;
 
-    // 平均評分
     const average = watchedCount > 0
         ? watchedAnime.reduce((sum, anime) => sum + Number(anime.rating), 0) / watchedCount
         : 0;
 
-    // 最多評分（統計 1～5 分中，哪一個星等的作品數量最多）
+    // 統計各星等作品數
     const ratingCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+
     animeCollection.forEach(anime => {
-        const r = Number(anime.rating);
-        if (r >= 1 && r <= 5) {
-            ratingCounts[r]++;
+        const rating = Number(anime.rating);
+        if (rating >= 1 && rating <= 5) {
+            ratingCounts[rating]++;
         }
     });
 
     let maxStar = 0;
-    let maxCount = -1;
+    let maxCount = 0;
+
     for (let star = 1; star <= 5; star++) {
         if (ratingCounts[star] > maxCount) {
             maxCount = ratingCounts[star];
@@ -347,20 +450,41 @@ function updateStatistics() {
         }
     }
 
-    let topRatingText = "尚無評分";
-    if (maxCount > 0) {
-        topRatingText = `${"⭐".repeat(maxStar)} (${maxCount}部)`;
-    }
-
     const totalElement = document.getElementById("total-anime");
     const ratedElement = document.getElementById("rated-anime");
     const averageElement = document.getElementById("average-rating");
     const highestElement = document.getElementById("highest-rating");
 
-    if (totalElement) totalElement.textContent = totalCount + " 部";
-    if (ratedElement) ratedElement.textContent = watchedCount + " 部";
-    if (averageElement) averageElement.textContent = watchedCount > 0 ? average.toFixed(2) + " ⭐" : "尚無評分";
-    if (highestElement) highestElement.textContent = topRatingText;
+    if (totalElement) {
+        totalElement.textContent = totalCount + " 部";
+    }
+
+    if (ratedElement) {
+        ratedElement.textContent = watchedCount + " 部";
+    }
+
+    if (averageElement) {
+        averageElement.textContent = watchedCount > 0
+            ? average.toFixed(2) + " ⭐"
+            : "尚無評分";
+    }
+
+    if (highestElement) {
+        highestElement.textContent = "";
+
+        if (maxCount > 0) {
+            const stars = document.createElement("span");
+            stars.textContent = "⭐".repeat(maxStar);
+
+            const count = document.createElement("span");
+            count.className = "rating-count";
+            count.textContent = ` (${maxCount}部)`;
+
+            highestElement.append(stars, count);
+        } else {
+            highestElement.textContent = "尚無評分";
+        }
+    }
 }
 
 // ========================================
@@ -398,17 +522,20 @@ managementPanel.appendChild(managementToggle);
 document.body.appendChild(managementPanel);
 
 managementToggle.addEventListener("click", function () {
-    managementOptions.style.display = managementOptions.style.display === "none" ? "flex" : "none";
+    managementOptions.style.display =
+        managementOptions.style.display === "none" ? "flex" : "none";
 });
 
 editAnimeButton.addEventListener("click", function () {
     const number = prompt("請輸入要編輯的動漫觀看順序（可輸入小數）：");
     if (number === null || number.trim() === "") return;
+
     const parsedNumber = Number(number);
     if (isNaN(parsedNumber) || parsedNumber <= 0) {
         alert("請輸入正確大於 0 的數字觀看順序！");
         return;
     }
+
     startEditAnime(parsedNumber);
     managementOptions.style.display = "none";
 });
@@ -416,11 +543,13 @@ editAnimeButton.addEventListener("click", function () {
 deleteAnimeButton.addEventListener("click", function () {
     const number = prompt("請輸入要刪除的動漫觀看順序（可輸入小數）：");
     if (number === null || number.trim() === "") return;
+
     const parsedNumber = Number(number);
     if (isNaN(parsedNumber) || parsedNumber <= 0) {
         alert("請輸入正確大於 0 的數字觀看順序！");
         return;
     }
+
     deleteAnime(parsedNumber);
     managementOptions.style.display = "none";
 });

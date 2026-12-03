@@ -50,8 +50,9 @@ let currentPage = 1;
 let animeCollection = [];
 let watchlistCollection = []; // 用於計算收藏總數（待看清單數量 + 正式收藏數量）
 
-// 老婆專區資料存於此瀏覽器的 localStorage。
+// 老婆專區（雲端 Firestore "waifus" 集合，並相容舊版 localStorage 自動搬遷）
 const WAIFU_STORAGE_KEY = "animeCollectionWaifuCharacters";
+const WAIFU_MIGRATED_KEY = "animeCollectionWaifuMigratedToFirestore";
 const WAIFU_TEXT_COLORS = [
     { name: "櫻粉", value: "#ffb7c5" },
     { name: "玫瑰紅", value: "#e63956" },
@@ -75,14 +76,6 @@ const WAIFU_TEXT_COLORS = [
     { name: "深灰藍", value: "#5c6b8a" }
 ];
 let waifuCharacters = [];
-try {
-    const savedWaifus = JSON.parse(localStorage.getItem(WAIFU_STORAGE_KEY) || "[]");
-    if (Array.isArray(savedWaifus)) {
-        waifuCharacters = savedWaifus;
-    }
-} catch (error) {
-    console.warn("讀取老婆專區資料失敗：", error);
-}
 
 function setupWaifuSection() {
     const grid = document.getElementById("waifu-grid");
@@ -117,6 +110,83 @@ function setupWaifuSection() {
     let activePreviewImage = null;
     let activePreviewUrl = "";
     let activeReorder = null;
+    let hasCheckedLocalMigration = false;
+
+    function migrateLocalWaifusIfNeeded() {
+        if (hasCheckedLocalMigration) return;
+        hasCheckedLocalMigration = true;
+
+        try {
+            if (localStorage.getItem(WAIFU_MIGRATED_KEY) === "true") return;
+            const rawSaved = localStorage.getItem(WAIFU_STORAGE_KEY);
+            if (!rawSaved) {
+                localStorage.setItem(WAIFU_MIGRATED_KEY, "true");
+                return;
+            }
+            const parsed = JSON.parse(rawSaved);
+            if (!Array.isArray(parsed) || parsed.length === 0) {
+                localStorage.setItem(WAIFU_MIGRATED_KEY, "true");
+                return;
+            }
+
+            const batch = db.batch();
+            parsed.forEach((item, index) => {
+                if (!item || !item.name) return;
+                const docRef = db.collection("waifus").doc();
+                batch.set(docRef, {
+                    image: String(item.image || "").trim(),
+                    imageZoom: Number(item.imageZoom) || 100,
+                    imageX: Number(item.imageX ?? 50),
+                    imageY: Number(item.imageY ?? 50),
+                    textColor: item.textColor || WAIFU_TEXT_COLORS[0].value,
+                    name: String(item.name || "").trim(),
+                    anime: String(item.anime || "").trim(),
+                    order: index
+                });
+            });
+
+            batch.commit()
+                .then(() => {
+                    localStorage.setItem(WAIFU_MIGRATED_KEY, "true");
+                    console.log("已將本機老婆專區資料自動同步至雲端！");
+                })
+                .catch(error => {
+                    console.warn("自動搬遷本機老婆專區資料失敗：", error);
+                });
+        } catch (error) {
+            console.warn("檢查本機老婆專區資料失敗：", error);
+        }
+    }
+
+    // 即時監聽雲端老婆專區資料
+    db.collection("waifus").onSnapshot((snapshot) => {
+        const list = [];
+        snapshot.forEach((doc) => {
+            list.push({
+                id: doc.id,
+                ...doc.data()
+            });
+        });
+
+        list.sort((a, b) => {
+            const orderA = Number.isFinite(Number(a.order)) ? Number(a.order) : Number.MAX_SAFE_INTEGER;
+            const orderB = Number.isFinite(Number(b.order)) ? Number(b.order) : Number.MAX_SAFE_INTEGER;
+            if (orderA !== orderB) return orderA - orderB;
+            return String(a.id).localeCompare(String(b.id));
+        });
+
+        waifuCharacters = list;
+
+        if (!snapshot.metadata.fromCache && snapshot.empty) {
+            migrateLocalWaifusIfNeeded();
+        }
+
+        if (!activeReorder) {
+            render();
+        }
+    }, (error) => {
+        console.error("讀取老婆專區雲端資料失敗：", error);
+    });
 
     if (addButton) {
         addButton.addEventListener("click", () => {
@@ -278,11 +348,18 @@ function setupWaifuSection() {
         if (shouldCommit && sourceIndex >= 0 && targetIndex >= 0 && sourceIndex !== targetIndex) {
             const [moved] = waifuCharacters.splice(sourceIndex, 1);
             waifuCharacters.splice(targetIndex, 0, moved);
-            try {
-                localStorage.setItem(WAIFU_STORAGE_KEY, JSON.stringify(waifuCharacters));
-            } catch (error) {
-                alert("排序儲存失敗，請確認瀏覽器儲存空間。");
-            }
+
+            const batch = db.batch();
+            waifuCharacters.forEach((item, idx) => {
+                item.order = idx;
+                if (item.id) {
+                    batch.update(db.collection("waifus").doc(item.id), { order: idx });
+                }
+            });
+            batch.commit().catch((error) => {
+                console.error("雲端排序儲存失敗：", error);
+                alert("排序同步雲端失敗，請檢查網路連線或資料庫權限。");
+            });
         }
         render();
     }
@@ -567,24 +644,30 @@ function setupWaifuSection() {
     deleteCurrentButton.addEventListener("click", () => {
         if (editingIndex === null) return;
         const character = waifuCharacters[editingIndex];
-        if (!confirm(`確定刪除「${character?.name || "未命名角色"}」嗎？`)) return;
-
-        const previousCharacters = waifuCharacters.slice();
-        waifuCharacters.splice(editingIndex, 1);
-        try {
-            localStorage.setItem(WAIFU_STORAGE_KEY, JSON.stringify(waifuCharacters));
-            if (waifuCharacters.length <= initialCount) expanded = false;
-            editingIndex = null;
-            dialog.close();
-            render();
-        } catch (error) {
-            waifuCharacters = previousCharacters;
-            alert("刪除失敗，請確認瀏覽器儲存空間。");
+        if (!character || !character.id) {
+            alert("找不到這筆角色資料 ID！");
+            return;
         }
+        if (!confirm(`確定刪除「${character.name || "未命名角色"}」嗎？`)) return;
+
+        deleteCurrentButton.disabled = true;
+        db.collection("waifus").doc(character.id).delete()
+            .then(() => {
+                deleteCurrentButton.disabled = false;
+                if (waifuCharacters.length - 1 <= initialCount) expanded = false;
+                editingIndex = null;
+                dialog.close();
+            })
+            .catch((error) => {
+                deleteCurrentButton.disabled = false;
+                console.error("刪除角色失敗：", error);
+                alert("刪除失敗，請檢查網路連線或資料庫權限。");
+            });
     });
+
     form.addEventListener("submit", event => {
         event.preventDefault();
-        const newCharacter = {
+        const characterData = {
             image: imageInput.value.trim(),
             imageZoom: Number(imageZoom.value),
             imageX: Number(imageX.value),
@@ -594,29 +677,58 @@ function setupWaifuSection() {
             anime: animeInput.value.trim()
         };
 
-        if (!newCharacter.image || !newCharacter.name || !newCharacter.anime) {
+        if (!characterData.image || !characterData.name || !characterData.anime) {
             return;
         }
 
-        const previousCharacters = waifuCharacters.slice();
+        submitButton.disabled = true;
+
         if (editingIndex === null) {
-            waifuCharacters.push(newCharacter);
-        } else {
-            waifuCharacters[editingIndex] = newCharacter;
-        }
-        try {
-            localStorage.setItem(WAIFU_STORAGE_KEY, JSON.stringify(waifuCharacters));
-        } catch (error) {
-            waifuCharacters = previousCharacters;
-            alert("儲存失敗，請確認瀏覽器儲存空間。 ");
-            return;
-        }
+            const maxOrder = waifuCharacters.reduce((max, item) => {
+                const val = Number(item.order);
+                return Number.isFinite(val) ? Math.max(max, val) : max;
+            }, -1);
 
-        expanded = waifuCharacters.length > initialCount;
-        editingIndex = null;
-        form.reset();
-        dialog.close();
-        render();
+            db.collection("waifus").add({
+                ...characterData,
+                order: maxOrder + 1
+            })
+                .then((docRef) => {
+                    submitButton.disabled = false;
+                    const nextCount = waifuCharacters.some(item => item.id === docRef.id)
+                        ? waifuCharacters.length
+                        : waifuCharacters.length + 1;
+                    expanded = nextCount > initialCount;
+                    editingIndex = null;
+                    form.reset();
+                    dialog.close();
+                })
+                .catch((error) => {
+                    submitButton.disabled = false;
+                    console.error("新增角色失敗：", error);
+                    alert("儲存失敗，請檢查網路連線或 Firebase 資料庫權限（waifus）。");
+                });
+        } else {
+            const targetCharacter = waifuCharacters[editingIndex];
+            if (!targetCharacter || !targetCharacter.id) {
+                submitButton.disabled = false;
+                alert("找不到這筆角色資料 ID！");
+                return;
+            }
+
+            db.collection("waifus").doc(targetCharacter.id).update(characterData)
+                .then(() => {
+                    submitButton.disabled = false;
+                    editingIndex = null;
+                    form.reset();
+                    dialog.close();
+                })
+                .catch((error) => {
+                    submitButton.disabled = false;
+                    console.error("更新角色失敗：", error);
+                    alert("儲存失敗，請檢查網路連線或 Firebase 資料庫權限（waifus）。");
+                });
+        }
     });
 
     render();

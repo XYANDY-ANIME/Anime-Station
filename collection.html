@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>動漫收藏 - 我的動漫收藏庫</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="stylesheet" href="style.css">
+    <!-- Firebase 核心與 Firestore SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <style>
+        /* 右下角立體氣泡上下捲動按鈕（僅電腦版顯示） */
+        .page-scroll-toggle {
+            position: fixed;
+            right: 25px;
+            bottom: 84px;
+            z-index: 997;
+            width: 44px;
+            height: 44px;
+            padding: 0;
+            border-radius: 50%;
+            border: 1px solid rgba(226, 212, 255, 0.55);
+            background:
+                radial-gradient(circle at 30% 28%, rgba(255, 255, 255, 0.55) 0%, rgba(215, 194, 255, 0.25) 36%, rgba(124, 92, 214, 0.34) 78%, rgba(86, 60, 168, 0.5) 100%);
+            backdrop-filter: blur(10px) saturate(140%);
+            -webkit-backdrop-filter: blur(10px) saturate(140%);
+            box-shadow:
+                0 6px 18px rgba(14, 10, 32, 0.42),
+                inset 0 2px 6px rgba(255, 255, 255, 0.5),
+                inset 0 -4px 10px rgba(138, 104, 232, 0.45);
+            color: #ffffff;
+            font-size: 18px;
+            font-weight: bold;
+            line-height: 1;
+            text-shadow: 0 1px 6px rgba(64, 38, 138, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            animation: bubbleFloat 3.6s ease-in-out infinite;
+            transition:
+                opacity 0.24s ease,
+                transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.24s ease,
+                border-color 0.24s ease;
+        }
+
+        /* 氣泡左上角小水珠反光點 */
+        .page-scroll-toggle::before {
+            content: "";
+            position: absolute;
+            top: 7px;
+            left: 9px;
+            width: 9px;
+            height: 5px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.78);
+            transform: rotate(-28deg);
+            pointer-events: none;
+        }
+
+        .page-scroll-toggle:hover {
+            transform: translateY(-3px) scale(1.07);
+            border-color: rgba(244, 236, 255, 0.88);
+            box-shadow:
+                0 10px 24px rgba(118, 86, 214, 0.48),
+                inset 0 2px 8px rgba(255, 255, 255, 0.68),
+                inset 0 -4px 12px rgba(158, 124, 248, 0.6);
+        }
+
+        .page-scroll-toggle:active {
+            transform: scale(0.94);
+        }
+
+        /* 管理選單展開時自動淡出隱藏，不遮擋編輯／刪除按鈕 */
+        .page-scroll-toggle.is-hidden-by-menu {
+            opacity: 0 !important;
+            transform: scale(0.65) !important;
+            pointer-events: none !important;
+        }
+
+        @keyframes bubbleFloat {
+            0%, 100% {
+                margin-bottom: 0px;
+            }
+            50% {
+                margin-bottom: 4px;
+            }
+        }
+
+        /* 手機端隱藏（僅電腦端顯示） */
+        @media (max-width: 800px) {
+            .page-scroll-toggle {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 網站上方導覽列 -->
+    <nav class="navbar">
+        <a href="index.html">首頁</a>
+        <a href="collection.html" style="color: #b9a1ff;">動漫收藏</a>
+        <a href="index.html#statistics">動漫統計</a>
+        <a href="watchlist.html">待看清單</a>
+        <a href="random.html">隨機抽籤</a>
+    </nav>
+
+    <main>
+        <!-- 動漫收藏區 -->
+        <section id="catalog" class="catalog collection-page" style="border-top: none; padding-top: 20px;">
+            <h2>🎌 動漫收藏</h2>
+            <p>每一部收藏，都是一段難忘的故事</p>
+
+            <div class="anime-form">
+                <input type="number" id="anime-number" placeholder="觀看順序 " min="0" step="any">
+                <input type="text" id="anime-title" placeholder="動漫名稱，例如：刀劍神域">
+                <input type="url" id="anime-image" placeholder="請輸入圖片網址 (https://...)">
+
+                <select id="anime-rating">
+                    <option value="0">尚未評分</option>
+                    <option value="1">⭐ 1 分</option>
+                    <option value="2">⭐ 2 分</option>
+                    <option value="3">⭐ 3 分</option>
+                    <option value="4">⭐ 4 分</option>
+                    <option value="5">⭐ 5 分</option>
+                </select>
+
+                <button id="add-anime-button" type="button">＋ 新增動漫</button>
+            </div>
+
+            <!-- 動漫搜尋區 -->
+            <div class="anime-search">
+                <span class="search-icon">🔍</span>
+                <input
+                    type="text"
+                    id="search-anime"
+                    placeholder="搜尋動漫名稱或觀看順序..."
+                    autocomplete="off"
+                >
+                <button id="clear-search" type="button">清除</button>
+            </div>
+
+            <div id="anime-list" class="anime-list"></div>
+            <div id="pagination" class="pagination"></div>
+        </section>
+    </main>
+
+    <footer>
+        <p>我的動漫收藏庫 © 2026</p>
+    </footer>
+
+    <!-- 右下角氣泡上下捲動按鈕 -->
+    <button
+        id="page-scroll-toggle"
+        class="page-scroll-toggle"
+        type="button"
+        aria-label="前往頁面底部"
+        title="前往頁面底部"
+    >↓</button>
+
+    <script src="script.js"></script>
+    <script>
+        (function () {
+            const scrollToggle = document.getElementById("page-scroll-toggle");
+            if (!scrollToggle) return;
+
+            function isNearBottomOrScrolled() {
+                const scrollTop = window.scrollY || document.documentElement.scrollTop;
+                const windowHeight = window.innerHeight;
+                const docHeight = Math.max(
+                    document.body.scrollHeight,
+                    document.documentElement.scrollHeight
+                );
+                return scrollTop > 220 || (scrollTop + windowHeight >= docHeight - 60 && scrollTop > 20);
+            }
+
+            function updateScrollButton() {
+                if (isNearBottomOrScrolled()) {
+                    scrollToggle.textContent = "↑";
+                    scrollToggle.setAttribute("aria-label", "回到頁面頂端");
+                    scrollToggle.setAttribute("title", "回到頁面頂端");
+                } else {
+                    scrollToggle.textContent = "↓";
+                    scrollToggle.setAttribute("aria-label", "前往頁面底部");
+                    scrollToggle.setAttribute("title", "前往頁面底部");
+                }
+            }
+
+            scrollToggle.addEventListener("click", function () {
+                if (isNearBottomOrScrolled()) {
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                } else {
+                    const docHeight = Math.max(
+                        document.body.scrollHeight,
+                        document.documentElement.scrollHeight
+                    );
+                    window.scrollTo({ top: docHeight, behavior: "smooth" });
+                }
+            });
+
+            window.addEventListener("scroll", updateScrollButton, { passive: true });
+            window.addEventListener("resize", updateScrollButton);
+            updateScrollButton();
+
+            // 監聽右下角 ⚙️ 管理選單展開狀態，展開時自動隱藏氣泡按鈕
+            function syncMenuVisibility() {
+                const options = document.getElementById("management-options");
+                const isOpen = options && options.style.display !== "none";
+                scrollToggle.classList.toggle("is-hidden-by-menu", Boolean(isOpen));
+            }
+
+            function attachMenuObserver() {
+                const options = document.getElementById("management-options");
+                if (!options) return false;
+
+                syncMenuVisibility();
+                const attrObserver = new MutationObserver(syncMenuVisibility);
+                attrObserver.observe(options, { attributes: true, attributeFilter: ["style"] });
+                return true;
+            }
+
+            if (!attachMenuObserver()) {
+                const bodyObserver = new MutationObserver(function () {
+                    if (attachMenuObserver()) {
+                        bodyObserver.disconnect();
+                    }
+                });
+                bodyObserver.observe(document.body, { childList: true, subtree: true });
+            }
+
+            document.addEventListener("click", function () {
+                requestAnimationFrame(syncMenuVisibility);
+            });
+        })();
+    </script>
+</body>
+</html>

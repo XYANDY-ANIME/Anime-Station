@@ -8,11 +8,98 @@
 
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <style>
+        /* 右下角立體氣泡上下捲動按鈕（僅電腦版顯示） */
+        .page-scroll-toggle {
+            position: fixed;
+            right: 25px;
+            bottom: 84px;
+            z-index: 997;
+            width: 44px;
+            height: 44px;
+            padding: 0;
+            border-radius: 50%;
+            border: 1px solid rgba(226, 212, 255, 0.55);
+            background:
+                radial-gradient(circle at 30% 28%, rgba(255, 255, 255, 0.55) 0%, rgba(215, 194, 255, 0.25) 36%, rgba(124, 92, 214, 0.34) 78%, rgba(86, 60, 168, 0.5) 100%);
+            backdrop-filter: blur(10px) saturate(140%);
+            -webkit-backdrop-filter: blur(10px) saturate(140%);
+            box-shadow:
+                0 6px 18px rgba(14, 10, 32, 0.42),
+                inset 0 2px 6px rgba(255, 255, 255, 0.5),
+                inset 0 -4px 10px rgba(138, 104, 232, 0.45);
+            color: #ffffff;
+            font-size: 18px;
+            font-weight: bold;
+            line-height: 1;
+            text-shadow: 0 1px 6px rgba(64, 38, 138, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            animation: bubbleFloat 3.6s ease-in-out infinite;
+            transition:
+                opacity 0.24s ease,
+                transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.24s ease,
+                border-color 0.24s ease;
+        }
+
+        /* 氣泡左上角小水珠反光點 */
+        .page-scroll-toggle::before {
+            content: "";
+            position: absolute;
+            top: 7px;
+            left: 9px;
+            width: 9px;
+            height: 5px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.78);
+            transform: rotate(-28deg);
+            pointer-events: none;
+        }
+
+        .page-scroll-toggle:hover {
+            transform: translateY(-3px) scale(1.07);
+            border-color: rgba(244, 236, 255, 0.88);
+            box-shadow:
+                0 10px 24px rgba(118, 86, 214, 0.48),
+                inset 0 2px 8px rgba(255, 255, 255, 0.68),
+                inset 0 -4px 12px rgba(158, 124, 248, 0.6);
+        }
+
+        .page-scroll-toggle:active {
+            transform: scale(0.94);
+        }
+
+        /* 管理選單展開時自動淡出隱藏，不遮擋刪除按鈕 */
+        .page-scroll-toggle.is-hidden-by-menu {
+            opacity: 0 !important;
+            transform: scale(0.65) !important;
+            pointer-events: none !important;
+        }
+
+        @keyframes bubbleFloat {
+            0%, 100% {
+                margin-bottom: 0px;
+            }
+            50% {
+                margin-bottom: 4px;
+            }
+        }
+
+        /* 手機端隱藏（僅電腦端顯示） */
+        @media (max-width: 800px) {
+            .page-scroll-toggle {
+                display: none !important;
+            }
+        }
+    </style>
 </head>
 <body>
     <nav class="navbar">
         <a href="index.html">首頁</a>
-        <a href="index.html#catalog">動漫目錄</a>
+        <a href="collection.html">動漫收藏</a>
         <a href="index.html#statistics">動漫統計</a>
         <a href="watchlist.html" style="color: #b9a1ff;">待看清單</a>
         <a href="random.html">隨機抽籤</a>
@@ -21,7 +108,7 @@
     <main>
         <section class="catalog watchlist-page">
             <h2>📥 待看清單管理</h2>
-            <p>在這裡新增想看的動漫，或直接搜尋清單中的作品！</p>
+            <p>暫存每一份想看的期待，隨時開啟下一段動畫旅程</p>
 
             <div class="watchlist-add-panel">
                 <form id="add-watchlist-form" class="watchlist-add-form">
@@ -65,6 +152,15 @@
     <footer>
         <p>我的動漫收藏庫 © 2026</p>
     </footer>
+
+    <!-- 右下角氣泡上下捲動按鈕 -->
+    <button
+        id="page-scroll-toggle"
+        class="page-scroll-toggle"
+        type="button"
+        aria-label="前往頁面底部"
+        title="前往頁面底部"
+    >↓</button>
 
     <script>
         const firebaseConfig = {
@@ -326,9 +422,18 @@
         managementPanel.append(managementOptions, managementToggle);
         document.body.appendChild(managementPanel);
 
+        const scrollToggle = document.getElementById("page-scroll-toggle");
+
+        function syncMenuVisibility() {
+            if (!scrollToggle) return;
+            const isOpen = managementOptions.style.display !== "none";
+            scrollToggle.classList.toggle("is-hidden-by-menu", isOpen);
+        }
+
         managementToggle.addEventListener("click", () => {
             managementOptions.style.display =
                 managementOptions.style.display === "none" ? "flex" : "none";
+            syncMenuVisibility();
         });
 
         deleteButton.addEventListener("click", async () => {
@@ -356,7 +461,48 @@
             }
 
             managementOptions.style.display = "none";
+            syncMenuVisibility();
         });
+
+        if (scrollToggle) {
+            function isNearBottomOrScrolled() {
+                const scrollTop = window.scrollY || document.documentElement.scrollTop;
+                const windowHeight = window.innerHeight;
+                const docHeight = Math.max(
+                    document.body.scrollHeight,
+                    document.documentElement.scrollHeight
+                );
+                return scrollTop > 220 || (scrollTop + windowHeight >= docHeight - 60 && scrollTop > 20);
+            }
+
+            function updateScrollButton() {
+                if (isNearBottomOrScrolled()) {
+                    scrollToggle.textContent = "↑";
+                    scrollToggle.setAttribute("aria-label", "回到頁面頂端");
+                    scrollToggle.setAttribute("title", "回到頁面頂端");
+                } else {
+                    scrollToggle.textContent = "↓";
+                    scrollToggle.setAttribute("aria-label", "前往頁面底部");
+                    scrollToggle.setAttribute("title", "前往頁面底部");
+                }
+            }
+
+            scrollToggle.addEventListener("click", () => {
+                if (isNearBottomOrScrolled()) {
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                } else {
+                    const docHeight = Math.max(
+                        document.body.scrollHeight,
+                        document.documentElement.scrollHeight
+                    );
+                    window.scrollTo({ top: docHeight, behavior: "smooth" });
+                }
+            });
+
+            window.addEventListener("scroll", updateScrollButton, { passive: true });
+            window.addEventListener("resize", updateScrollButton);
+            updateScrollButton();
+        }
     </script>
 </body>
 </html>
